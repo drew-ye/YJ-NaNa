@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YJ-NaNa</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="/main.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <h1>YJ-NaNa</h1>
+        <span class="lamp" id="lamp" aria-hidden="true"></span>
+        <p id="link-state">未连接</p>
+      </div>
+      <div class="meters">
+        <div class="meter">
+          <span>接收</span>
+          <strong id="rx-count">0 B</strong>
+        </div>
+        <div class="meter">
+          <span>发送</span>
+          <strong id="tx-count">0 B</strong>
+        </div>
+        <button type="button" id="reset-counts" class="text-btn">清零</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="rail">
+        <div class="modes" id="modes" role="tablist" aria-label="协议">
+          <button type="button" class="mode" role="tab" data-mode="tcp-client" aria-selected="true">
+            TCP 客户端
+          </button>
+          <button type="button" class="mode" role="tab" data-mode="tcp-server" aria-selected="false">
+            TCP 服务端
+          </button>
+          <button type="button" class="mode" role="tab" data-mode="udp" aria-selected="false">UDP</button>
+          <button type="button" class="mode" role="tab" data-mode="serial" aria-selected="false">串口</button>
+        </div>
+
+        <div id="net-fields" class="stack">
+          <label class="field" id="remote-host-field">
+            <span>远端地址</span>
+            <input id="remote-host" value="127.0.0.1" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="split">
+            <label class="field" id="remote-port-field">
+              <span>远端端口</span>
+              <input id="remote-port" inputmode="numeric" value="8080" />
+            </label>
+            <label class="field" id="local-port-field">
+              <span id="local-port-label">本地端口</span>
+              <input id="local-port" inputmode="numeric" value="0" />
+            </label>
+          </div>
+          <p id="local-port-hint" class="hint">填 0 则由系统分配</p>
+          <label class="field" id="local-host-field">
+            <span id="local-host-label">本地地址</span>
+            <select id="local-host">
+              <option value="0.0.0.0">0.0.0.0</option>
+              <option value="127.0.0.1">127.0.0.1</option>
+            </select>
+          </label>
+          <label class="field" id="client-field" hidden>
+            <span>发送给</span>
+            <select id="client-target">
+              <option value="">全部客户端</option>
+            </select>
+            <p id="client-count" class="hint">还没有客户端</p>
+          </label>
+        </div>
+
+        <div id="serial-fields" class="stack" hidden>
+          <label class="field">
+            <span>端口</span>
+            <span class="inline">
+              <select id="serial-port"></select>
+              <button type="button" id="refresh-ports" class="ghost">刷新</button>
+            </span>
+          </label>
+          <label class="field">
+            <span>波特率</span>
+            <input id="baud" list="baud-list" inputmode="numeric" value="115200" />
+            <datalist id="baud-list">
+              <option value="9600"></option>
+              <option value="19200"></option>
+              <option value="38400"></option>
+              <option value="57600"></option>
+              <option value="115200"></option>
+              <option value="230400"></option>
+              <option value="460800"></option>
+              <option value="921600"></option>
+            </datalist>
+          </label>
+          <div class="split">
+            <label class="field">
+              <span>数据位</span>
+              <select id="data-bits">
+                <option value="8" selected>8</option>
+                <option value="7">7</option>
+                <option value="6">6</option>
+                <option value="5">5</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>停止位</span>
+              <select id="stop-bits">
+                <option value="1" selected>1</option>
+                <option value="2">2</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>校验</span>
+            <select id="parity">
+              <option value="none" selected>无</option>
+              <option value="even">偶</option>
+              <option value="odd">奇</option>
+            </select>
+          </label>
+        </div>
+
+        <button type="button" id="open-config-presets" class="ghost preset-open">预设配置</button>
+        <button type="button" id="connect" class="primary">连接</button>
+        <p id="status" class="status" role="status"></p>
+      </aside>
+
+      <section class="stage" aria-label="收发记录">
+        <div class="stage-bar">
+          <fieldset class="view-opts">
+            <legend>显示</legend>
+            <label class="check"><input type="checkbox" id="hex-view" /> 十六进制</label>
+            <label class="check"><input type="checkbox" id="show-time" checked /> 时间</label>
+            <label class="check"><input type="checkbox" id="autoscroll" checked /> 跟着最新</label>
+            <label class="check"><input type="checkbox" id="pause" /> 暂停</label>
+            <label class="tool encoding-tool">
+              <span>编码</span>
+              <select id="encoding">
+                <option value="utf-8" selected>UTF-8</option>
+                <option value="gbk">GBK</option>
+              </select>
+            </label>
+            <div class="row-btns">
+              <button type="button" id="clear" class="ghost">清空</button>
+              <button type="button" id="save" class="ghost">保存</button>
+            </div>
+          </fieldset>
+        </div>
+        <p id="paused-banner" class="banner" hidden>显示已暂停，计数仍在增加。</p>
+        <div class="screen">
+          <div id="log" class="log" tabindex="0"></div>
+          <p id="empty" class="empty">连接之后，收到的数据会显示在这里。</p>
+        </div>
+      </section>
+    </div>
+
+    <form id="composer" class="composer">
+      <div class="composer-tools">
+        <div class="seg" role="radiogroup" aria-label="发送格式">
+          <label><input type="radio" name="send-mode" value="text" checked /> 文本</label>
+          <label><input type="radio" name="send-mode" value="hex" /> 十六进制</label>
+        </div>
+        <label class="tool">
+          <span>结尾</span>
+          <select id="eol">
+            <option value="none" selected>无</option>
+            <option value="lf">LF</option>
+            <option value="cr">CR</option>
+            <option value="crlf">CRLF</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="loop" /> 循环</label>
+        <label class="tool">
+          <span>间隔</span>
+          <input id="interval" inputmode="numeric" value="1000" />
+          <span>ms</span>
+        </label>
+        <button type="button" id="open-data-presets" class="ghost">预设数据</button>
+        <p class="hint push">Ctrl+Enter 发送</p>
+      </div>
+      <div class="composer-row">
+        <textarea
+          id="payload"
+          rows="3"
+          spellcheck="false"
+          placeholder="要发送的内容"
+        ></textarea>
+        <button type="submit" id="send" class="primary send" disabled>发送</button>
+      </div>
+    </form>
+
+    <dialog id="preset-dialog" class="preset-dialog">
+      <div class="dialog-head">
+        <h2 id="preset-dialog-title">预设</h2>
+        <button type="button" id="preset-dialog-close" class="text-btn">关闭</button>
+      </div>
+      <div class="dialog-body">
+        <div id="preset-list" class="preset-list"></div>
+        <p id="preset-empty" class="hint">还没有预设。写个名称，可以把当前内容存下来。</p>
+        <div class="dialog-save">
+          <input id="preset-name" placeholder="名称" maxlength="32" autocomplete="off" />
+          <button type="button" id="preset-save" class="ghost">保存当前</button>
+        </div>
+        <p id="preset-dialog-status" class="status" role="status"></p>
+      </div>
+    </dialog>
+  </body>
+</html>
